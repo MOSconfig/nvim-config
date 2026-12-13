@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -72,6 +73,38 @@ exit 0
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('disposable GitHub runner', result.stderr)
         self.assertEqual(list(self.runner.iterdir()), [])
+
+
+class WorkflowContractTests(unittest.TestCase):
+    """macOS Intel has no Homebrew bottles (since September 2026); building
+    ripgrep and fzf from source exceeds the dependency step's time limit."""
+
+    def setUp(self):
+        self.text = (ROOT / '.github/workflows/ci.yml').read_text()
+
+    def matrix_entry(self, name):
+        match = re.search(r'^ {10}- name: ' + re.escape(name) + r'\n((?: {12}.*\n|\s*\n)+)',
+                          self.text, re.MULTILINE)
+        self.assertIsNotNone(match, name)
+        return match.group(1)
+
+    def test_every_platform_stays_in_the_matrix(self):
+        for name in ('Ubuntu x86-64', 'macOS ARM64', 'macOS Intel'):
+            self.matrix_entry(name)
+
+    def test_macos_intel_uses_prebuilt_tools(self):
+        self.assertRegex(self.matrix_entry('macOS Intel'), r'prebuilt: true')
+        for name in ('Ubuntu x86-64', 'macOS ARM64'):
+            self.assertNotIn('prebuilt', self.matrix_entry(name))
+
+    def test_prebuilt_tools_are_pinned_and_verified(self):
+        branch = self.text.split('elif [[ -n "$PREBUILT" ]]; then', 1)[1].split('          else\n', 1)[0]
+        self.assertRegex(branch, r'brew install the_silver_searcher universal-ctags\n')
+        self.assertNotRegex(branch, r'brew install[^\n]*\b(ripgrep|fzf)\b')
+        for url in (r'BurntSushi/ripgrep/releases/download/\d+\.\d+\.\d+/ripgrep-\d+\.\d+\.\d+-x86_64-apple-darwin\.tar\.gz',
+                    r'junegunn/fzf/releases/download/v\d+\.\d+\.\d+/fzf-\d+\.\d+\.\d+-darwin_amd64\.tar\.gz'):
+            self.assertRegex(branch, r'fetch https://github\.com/' + url + r' \\\n\s+[0-9a-f]{64}\n')
+        self.assertIn("shasum -a 256 -c -", branch)
 
 
 if __name__ == '__main__':
