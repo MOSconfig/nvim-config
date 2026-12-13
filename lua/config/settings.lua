@@ -5,8 +5,10 @@
 local opt = vim.opt
 local g = vim.g
 
--- Syntax highlighting
-vim.cmd('syntax on')
+-- Syntax highlighting and filetype detection are on by default. Neovim turns
+-- them on after init.lua, once lazy.nvim's `ft` handlers exist. Running
+-- `syntax on` here would detect a startup file's filetype too early, so those
+-- handlers would miss it (Markdown preview commands would never be defined).
 
 -- Command history size
 opt.history = 1000
