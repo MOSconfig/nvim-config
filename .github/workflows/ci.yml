@@ -34,6 +34,10 @@ jobs:
             runner: macos-15-intel
             asset: nvim-macos-x86_64
             sha256: 81f4518622cb059b450ee2e498c6a1082a222f6bd89589de5bbcf0c6a68aa3fd
+            # Homebrew no longer builds macOS Intel bottles (September 2026), so
+            # ripgrep and fzf would build from source and exceed the step limit.
+            # Use the official upstream release binaries, pinned and verified.
+            prebuilt: true
     defaults:
       run:
         shell: bash
@@ -56,10 +60,30 @@ jobs:
           package-manager-cache: false
       - name: Install native test dependencies
         timeout-minutes: 10
+        env:
+          PREBUILT: ${{ matrix.prebuilt && '1' || '' }}
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             sudo apt-get update
             sudo apt-get install -y ripgrep silversearcher-ag fzf universal-ctags
+          elif [[ -n "$PREBUILT" ]]; then
+            brew install the_silver_searcher universal-ctags
+            bin="$RUNNER_TEMP/prebuilt/bin"
+            mkdir -p "$bin"
+            fetch() {
+              local url="$1" sha256="$2" archive="$RUNNER_TEMP/prebuilt/${1##*/}"
+              curl --fail --show-error --location --retry 3 --max-time 180 "$url" -o "$archive"
+              printf '%s  %s\n' "$sha256" "$archive" | shasum -a 256 -c -
+              tar -xzf "$archive" -C "$RUNNER_TEMP/prebuilt"
+            }
+            fetch https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-apple-darwin.tar.gz \
+              aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa
+            fetch https://github.com/junegunn/fzf/releases/download/v0.75.0/fzf-0.75.0-darwin_amd64.tar.gz \
+              8fa67fa874468b8e73ecad2df82cc110026f45d10605128aaac6b191262d2844
+            install -m 0755 "$RUNNER_TEMP/prebuilt/ripgrep-16.0.0-x86_64-apple-darwin/rg" "$RUNNER_TEMP/prebuilt/fzf" "$bin/"
+            "$bin/rg" --version | head -1
+            "$bin/fzf" --version
+            printf '%s\n' "$bin" >> "$GITHUB_PATH"
           else
             brew install ripgrep the_silver_searcher fzf universal-ctags
           fi
