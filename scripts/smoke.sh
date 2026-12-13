@@ -1165,6 +1165,15 @@ assert_loads_on_ft vim-graphql     graphql
 assert_loads_on_ft yats.vim        ts
 nvim_probe "TypeScript syntax does not start a legacy client" +"e scratch.ts" +"lua assert(vim.fn.exists(':TsuquyomiOpen') == 0, 'legacy TypeScript commands must remain absent')"
 assert_loads_on_ft vim-solidity    sol
+# A file passed on the command line is read before lazy.nvim sets up its ft
+# handlers. Nothing in the config may detect its filetype earlier, or the ft
+# trigger is missed and Markdown preview never defines its buffer commands.
+for p in markdown.nvim markdown-preview.nvim; do
+  nvim_probe "$p loads for a Markdown file passed at startup" README.md +"lua $(loaded_lua "$p")"
+done
+nvim_probe "MarkdownPreviewToggle exists for a Markdown file passed at startup" README.md \
+  +"lua assert(vim.bo.filetype == 'markdown', vim.bo.filetype); assert(vim.api.nvim_buf_get_commands(0, {}).MarkdownPreviewToggle, 'MarkdownPreviewToggle is not defined for the startup buffer')"
+nvim_probe "syntax highlighting stays on for a Markdown file passed at startup" README.md +"lua assert(vim.g.syntax_on == 1, 'syntax is off'); assert(vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()], 'Treesitter is not highlighting the startup buffer')"
 assert_not_eager typescript-tools.nvim
 assert_loads_on_ft typescript-tools.nvim ts
 assert_not_eager nvim-lspconfig
