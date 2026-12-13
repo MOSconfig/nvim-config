@@ -203,6 +203,63 @@ if not ok then
 end
 LUA
 
+export NVIM_SMOKE_WILDER_LUA_COMPLETE="$SMOKE_TMP/wilder-lua-complete.lua"
+cat > "$NVIM_SMOKE_WILDER_LUA_COMPLETE" <<'LUA'
+-- Lazy command stubs expose `complete` as a Lua function (Neovim 0.12+).
+-- wilder must neither raise E704 nor block on them, and must still complete.
+local function spawn()
+  local child = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-i', 'NONE', '-n',
+    '--cmd', 'lua dofile(vim.env.NVIM_SMOKE_NO_INSTALL)' }, {
+    rpc = true,
+    cwd = vim.env.NVIM_SMOKE_REPO,
+    env = { NVIM_RPLUGIN_MANIFEST = vim.env.NVIM_SMOKE_LAZY_SOURCE .. '/../rplugin.vim' },
+  })
+  assert(child > 0)
+  return child
+end
+local function run(keys, tab, expected, setup)
+  local child = spawn()
+  local function lua(code) return vim.fn.rpcrequest(child, 'nvim_exec_lua', code, {}) end
+  local ok, err = pcall(function()
+    lua("assert(not require('lazy.core.config').plugins['vim-fugitive']._.loaded)")
+    if setup then lua(setup) end
+    for ch in keys:gmatch('.') do vim.fn.rpcrequest(child, 'nvim_input', ch); vim.wait(15) end
+    vim.wait(800)
+    if tab then vim.fn.rpcrequest(child, 'nvim_input', '<Tab>'); vim.wait(400) end
+    local mode = vim.fn.rpcrequest(child, 'nvim_get_mode')
+    assert(not mode.blocking, keys .. ': cmdline is blocked by an error prompt')
+    local messages = lua("return vim.api.nvim_exec2('messages', { output = true }).output")
+    assert(not messages:find('E704', 1, true), keys .. ': ' .. messages:sub(1, 400))
+    assert(not messages:find('Error', 1, true), keys .. ': ' .. messages)
+    if expected then
+      local line = lua('return vim.fn.getcmdline()')
+      assert(line == expected, ('%s: expected %q, got %q'):format(keys, expected, line))
+    end
+  end)
+  vim.fn.jobstop(child)
+  if not ok then error(err, 0) end
+end
+local ok, err = xpcall(function()
+  run(':Git add . && git commit -am "%" && git push origin master', false)
+  run(':Git chec', true, 'Git checkout')
+  run(':Lazy sy', true, 'Lazy sync')
+  run(':TSInstall lu', true, 'TSInstall lua')
+  run(':edit ini', true, 'edit init.lua')
+  -- Plain Lua completers: an escaped space stays one argument, and a
+  -- completer that throws must stay quiet while typing.
+  run(':SmokeEscaped two\\ w', true, [[SmokeEscaped two\ words]], [[
+    vim.api.nvim_create_user_command('SmokeEscaped', function() end,
+      { nargs = '*', complete = function() return { [=[two\ words]=] } end })]])
+  run(':SmokeBoom a', true, 'SmokeBoom a', [[
+    vim.api.nvim_create_user_command('SmokeBoom', function() end,
+      { nargs = '*', complete = function() error('smoke completer failure') end })]])
+end, debug.traceback)
+if not ok then
+  vim.api.nvim_err_writeln(err)
+  vim.cmd('cq')
+end
+LUA
+
 export NVIM_SMOKE_SEARCH="$SMOKE_TMP/search-regression.lua"
 cat > "$NVIM_SMOKE_SEARCH" <<'LUA'
 local child = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-i', 'NONE', '-n',
@@ -1175,6 +1232,7 @@ nvim_probe "first search mapping loads Ag before exposing command completion" +"
 nvim_probe "fresh-process search completion handles first, repeated and fast input" +"lua dofile(vim.env.NVIM_SMOKE_SEARCH)"
 assert_not_eager wilder.nvim
 nvim_probe "wilder loads on CmdlineEnter" +"doautocmd CmdlineEnter" +"lua $(loaded_lua wilder.nvim)"
+nvim_probe "wilder completes lazy-stubbed commands without E704" +"lua dofile(vim.env.NVIM_SMOKE_WILDER_LUA_COMPLETE)"
 assert_not_eager editorconfig.nvim
 nvim_probe "editorconfig loads on BufReadPre" +"e README.md" +"lua $(loaded_lua editorconfig.nvim)"
 nvim_probe "Apollo is the only bundled colorscheme" +"lua local p=require('lazy.core.config').plugins; for _,n in ipairs({'vim-solarized8','gruvbox','base16-vim','everforest','ayu-vim','NeoSolarized.nvim'}) do if p[n] then vim.cmd('cq') end end"
