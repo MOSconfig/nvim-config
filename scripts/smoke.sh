@@ -217,7 +217,7 @@ local function spawn()
   assert(child > 0)
   return child
 end
-local function run(keys, tab, expected, setup)
+local function run(keys, tab, expected, setup, allow_messages)
   local child = spawn()
   local function lua(code) return vim.fn.rpcrequest(child, 'nvim_exec_lua', code, {}) end
   local ok, err = pcall(function()
@@ -227,14 +227,14 @@ local function run(keys, tab, expected, setup)
     vim.wait(800)
     if tab then vim.fn.rpcrequest(child, 'nvim_input', '<Tab>'); vim.wait(400) end
     local mode = vim.fn.rpcrequest(child, 'nvim_get_mode')
-    assert(not mode.blocking, keys .. ': cmdline is blocked by an error prompt')
-    local messages = lua("return vim.api.nvim_exec2('messages', { output = true }).output")
-    assert(not messages:find('E704', 1, true), keys .. ': ' .. messages:sub(1, 400))
-    assert(not messages:find('Error', 1, true), keys .. ': ' .. messages)
+    assert(not mode.blocking and mode.mode == 'c', keys .. ': typing left the cmdline or is blocked')
     if expected then
       local line = lua('return vim.fn.getcmdline()')
       assert(line == expected, ('%s: expected %q, got %q'):format(keys, expected, line))
     end
+    if allow_messages then return end
+    local messages = lua("return vim.api.nvim_exec2('messages', { output = true }).output")
+    assert(not messages:find('E%d+:') and not messages:find('Error', 1, true), keys .. ': ' .. messages:sub(1, 400))
   end)
   vim.fn.jobstop(child)
   if not ok then error(err, 0) end
@@ -253,6 +253,10 @@ local ok, err = xpcall(function()
   run(':SmokeBoom a', true, 'SmokeBoom a', [[
     vim.api.nvim_create_user_command('SmokeBoom', function() end,
       { nargs = '*', complete = function() error('smoke completer failure') end })]])
+  -- A plugin whose config fails to load while typing reports through lazy.nvim
+  -- like running the command would, but must not block or leave the cmdline.
+  run(':Telescope fi', true, nil, [[
+    require('lazy.core.config').plugins['telescope.nvim'].config = function() error('smoke load failure') end]], true)
 end, debug.traceback)
 if not ok then
   vim.api.nvim_err_writeln(err)
