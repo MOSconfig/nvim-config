@@ -16,8 +16,9 @@ require('bufferlines').setup({
       end
       return ('#%02x%02x%02x'):format(unpack(channels))
     end
-    -- Tab state backgrounds: hidden tabs are raised, tabs shown in another split get an info tint.
-    local hidden, visible = palette.selection, blend(palette.info, palette.background, 0.3)
+    -- Tab state backgrounds: tabs shown in another split get an info tint.
+    -- Hidden tabs sit halfway between the editor background and Apollo selection: dark, but still a tab.
+    local hidden, visible = blend(palette.selection, palette.background, 0.5), blend(palette.info, palette.background, 0.3)
     local editor_parts = { fill = true, tab = true, tab_separator = true, tab_close = true, trunc_marker = true, offset_separator = true }
     for name, group in pairs(highlights) do
       if name:match('_selected$') then

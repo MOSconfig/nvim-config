@@ -131,7 +131,7 @@ local function run()
     end
     assert(parts >= 18, 'Every selected tab part must be checked')
     local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false }).bg
-    local hidden_bg, visible_bg = 0x3c3836, 0x35413e
+    local hidden_bg, visible_bg = 0x282727, 0x35413e
     local function hl(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
     local separator = hl('BufferLinesSeparatorSelected')
     assert(separator.bg == 0xfabd2f and separator.fg == normal, 'Selected slope edges must cut into the editor background')
