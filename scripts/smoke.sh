@@ -130,22 +130,98 @@ local function run()
       end
     end
     assert(parts >= 18, 'Every selected tab part must be checked')
-    local separator = vim.api.nvim_get_hl(0, { name = 'BufferLinesSeparatorSelected', link = false })
-    assert(separator.bg == 0xfabd2f and separator.fg == background.bg, 'Selected slope edges must cut into the editor background')
     local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false }).bg
-    for _, name in ipairs({ 'BufferLinesSeparator', 'BufferLinesSeparatorVisible' }) do
-      local part = vim.api.nvim_get_hl(0, { name = name, link = false })
-      assert(part.fg == normal and part.bg == normal, name .. ' must blend into the editor background')
+    local hidden_bg, visible_bg = 0x3c3836, 0x35413e
+    local function hl(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
+    local separator = hl('BufferLinesSeparatorSelected')
+    assert(separator.bg == 0xfabd2f and separator.fg == normal, 'Selected slope edges must cut into the editor background')
+    for name, bg in pairs({ BufferLinesSeparator = hidden_bg, BufferLinesSeparatorVisible = visible_bg }) do
+      local part = hl(name)
+      assert(part.fg == normal and part.bg == bg, name .. ' must cut its tab out of the editor background')
     end
-    for _, name in ipairs({ 'BufferLinesFill', 'BufferLinesBackground', 'BufferLinesBufferVisible', 'BufferLinesTab' }) do
-      local part = vim.api.nvim_get_hl(0, { name = name, link = false })
-      assert(part.bg == normal, 'Inactive header areas must match the editor background')
+    for _, name in ipairs({ 'BufferLinesFill', 'BufferLinesTab' }) do
+      local part = hl(name)
+      assert(part.bg == normal, name .. ' must match the editor background')
       assert(part.fg == 0x928374, name .. ' must keep Apollo inactive text')
+    end
+    for _, name in ipairs({ 'BufferLinesBackground', 'BufferLinesBuffer' }) do
+      local part = hl(name)
+      assert(part.bg == hidden_bg and part.fg == 0xd5c4a1, name .. ' must raise hidden tabs off the editor background')
+    end
+    local visible = hl('BufferLinesBufferVisible')
+    assert(visible.bg == visible_bg and visible.fg == 0xfbf1c7, 'Tabs shown in another split must use the info tint')
+    assert(visible.underline and visible.sp == 0x83a598, 'Tabs shown in another split must be underlined in info blue')
+    assert(hl('BufferLinesModified').fg == 0xb8bb26 and hl('BufferLinesModified').bg == hidden_bg, 'Hidden unsaved tabs must be green')
+    local modified_visible = hl('BufferLinesModifiedVisible')
+    assert(modified_visible.fg == 0xb8bb26 and modified_visible.bg == visible_bg, 'Visible unsaved tabs must be green')
+    assert(modified_visible.underline and modified_visible.sp == 0x83a598, 'Visible unsaved tabs must keep the split underline')
+    for _, level in ipairs({ 'Error', 'Warning', 'Info', 'Hint' }) do
+      for suffix, base in pairs({ [''] = 'BufferLinesBuffer', Visible = 'BufferLinesBufferVisible' }) do
+        local part, name = hl('BufferLines' .. level .. suffix), hl(base)
+        assert(part.fg == name.fg and part.bg == name.bg, level .. suffix .. ' names must keep the tab name color')
+      end
+    end
+    for level, color in pairs({ Error = 0xff3b30, Warning = 0xff9f0a }) do
+      for _, suffix in ipairs({ '', 'Visible' }) do
+        local chip = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
+        assert(chip.fg == 0x141617 and chip.bg == color, level .. suffix .. ' diagnostic chips must use the project diagnostic color')
+      end
+    end
+    local fixed = { Fill = true, Tab = true, TabSeparator = true, TabClose = true, TruncMarker = true, OffsetSeparator = true, HiddenCursor = true }
+    for _, name in ipairs(vim.fn.getcompletion('BufferLines', 'highlight')) do
+      local short, part = name:gsub('^BufferLines', ''), nil
+      part = hl(name)
+      if part.bg and not fixed[short] and not short:match('Selected$') and not short:match('Diagnostic') and not short:match('^DevIcon') then
+        local expected = short:match('Visible$') and visible_bg or hidden_bg
+        assert(part.bg == expected, name .. ' must sit on its tab state background')
+      end
     end
   end
   selected_colors()
   vim.cmd.colorscheme('apollo')
   selected_colors()
+  assert(options.diagnostics == 'nvim_lsp', 'Buffer tabs must show LSP diagnostics')
+  assert(options.color_modified_name, 'Unsaved tabs must color their names')
+  local indicator = assert(options.diagnostics_indicator, 'Buffer tabs need a diagnostic chip')
+  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == ' E3 ', 'Errors must win the chip with their own count')
+  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == ' W2 ', 'Warnings must show their own count')
+  assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a chip')
+  assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a chip')
+
+  -- Effective highlight on a rendered header name: the highest-priority extmark covering its first byte.
+  local function name_hl(name)
+    local runtime = require('bufferlines.multiline.runtime')
+    runtime.flush('smoke')
+    local handle = assert(runtime.handles()[vim.api.nvim_get_current_tabpage()], 'Header must render')
+    for row, line in ipairs(vim.api.nvim_buf_get_lines(handle.buf, 0, -1, false)) do
+      local col = line:find(name, 1, true)
+      if col then
+        local best, priority = nil, -1
+        local marks = vim.api.nvim_buf_get_extmarks(handle.buf, -1, { row - 1, 0 }, { row - 1, -1 }, { details = true })
+        for _, mark in ipairs(marks) do
+          local d = mark[4]
+          if mark[3] <= col - 1 and (d.end_col or 0) > col - 1 and d.hl_group and d.priority > priority then
+            best, priority = d.hl_group, d.priority
+          end
+        end
+        return best
+      end
+    end
+  end
+  local hidden_buf = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_name(hidden_buf, '/tmp/dirty.txt')
+  vim.api.nvim_buf_set_lines(hidden_buf, 0, -1, false, { 'dirty' })
+  assert(name_hl('dirty.txt') == 'BufferLinesModified', 'Hidden unsaved tab names must render green')
+  local editor_win = vim.api.nvim_get_current_win()
+  vim.cmd('vsplit')
+  local split_win = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(split_win, hidden_buf)
+  vim.api.nvim_set_current_win(editor_win)
+  assert(name_hl('dirty.txt') == 'BufferLinesModifiedVisible', 'Visible unsaved tab names must render green')
+  vim.bo[hidden_buf].modified = false
+  assert(name_hl('dirty.txt') == 'BufferLinesBufferVisible', 'Saved tabs must return to the plain name color')
+  vim.api.nvim_win_close(split_win, true)
+  vim.api.nvim_buf_delete(hidden_buf, { force = true })
   local closed = vim.api.nvim_create_buf(true, false)
   options.close_command(closed)
   assert(vim.fn.buflisted(closed) == 0, 'Close action must delete the requested clean buffer')

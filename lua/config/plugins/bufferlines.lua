@@ -6,20 +6,48 @@ require('bufferlines').setup({
   highlights = function(defaults)
     local highlights = defaults.highlights
     local palette = require('apollo.palette')
+    local diagnostic = require('config.diagnostic_colors')
     local background = vim.api.nvim_get_hl(0, { name = 'Normal', link = false }).bg or 'NONE'
+    local function blend(top, bottom, alpha)
+      local channels = {}
+      for i = 2, 6, 2 do
+        local a, b = tonumber(top:sub(i, i + 1), 16), tonumber(bottom:sub(i, i + 1), 16)
+        channels[#channels + 1] = math.floor(b + (a - b) * alpha + 0.5)
+      end
+      return ('#%02x%02x%02x'):format(unpack(channels))
+    end
+    -- Tab state backgrounds: hidden tabs are raised, tabs shown in another split get an info tint.
+    local hidden, visible = palette.selection, blend(palette.info, palette.background, 0.3)
+    local editor_parts = { fill = true, tab = true, tab_separator = true, tab_close = true, trunc_marker = true, offset_separator = true }
     for name, group in pairs(highlights) do
       if name:match('_selected$') then
         -- Apollo accent block: the whole active tab is dark text on the accent; only the pick letter keeps its color.
         group.bg = palette.accent
         if name ~= 'pick_selected' then group.fg = palette.background end
-      elseif group.bg ~= nil then
+      elseif editor_parts[name] then
         group.bg = background
+      elseif group.bg ~= nil then
+        group.bg = name:match('_visible$') and visible or hidden
       end
     end
     highlights.buffer_selected = { fg = palette.background, bg = palette.accent, bold = true, italic = false }
-    for _, name in ipairs({ 'separator', 'separator_visible', 'separator_selected' }) do
-      highlights[name] = { fg = background, bg = name == 'separator_selected' and palette.accent or background }
+    highlights.background = { fg = palette.foregroundSecondary, bg = hidden }
+    highlights.buffer = { fg = palette.foregroundSecondary, bg = hidden }
+    highlights.buffer_visible = { fg = palette.foregroundBright, bg = visible, underline = true, sp = palette.info }
+    highlights.modified = { fg = palette.success, bg = hidden }
+    highlights.modified_visible = { fg = palette.success, bg = visible, underline = true, sp = palette.info }
+    -- Diagnostics never recolor the name; they show as a count chip.
+    for _, level in ipairs({ 'error', 'warning', 'info', 'hint' }) do
+      highlights[level] = vim.deepcopy(highlights.buffer)
+      highlights[level .. '_visible'] = vim.deepcopy(highlights.buffer_visible)
     end
+    for level, color in pairs({ error = diagnostic.error, warning = diagnostic.warning }) do
+      highlights[level .. '_diagnostic'] = { fg = palette.background, bg = color, bold = true }
+      highlights[level .. '_diagnostic_visible'] = { fg = palette.background, bg = color, bold = true }
+    end
+    highlights.separator = { fg = background, bg = hidden }
+    highlights.separator_visible = { fg = background, bg = visible }
+    highlights.separator_selected = { fg = background, bg = palette.accent }
     return highlights
   end,
   options = {
@@ -44,7 +72,13 @@ require('bufferlines').setup({
     tab_size = 16,
     enforce_regular_tabs = true,
     truncate_names = true,
-    diagnostics = false,
+    diagnostics = 'nvim_lsp',
+    diagnostics_indicator = function(_, _, counts)
+      if (counts.error or 0) > 0 then return (' E%d '):format(counts.error) end
+      if (counts.warning or 0) > 0 then return (' W%d '):format(counts.warning) end
+      return ''
+    end,
+    color_modified_name = true,
     always_show_bufferline = true,
   },
 })

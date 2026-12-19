@@ -18,8 +18,8 @@ vim.cmd('hi! link ShowMarksHLl DiffAdd')
 vim.cmd('hi! link ShowMarksHLu DiffChange')
 
 local function apply_diagnostic_highlights()
-  local error_color = '#ff3b30'
-  local warning_color = '#ff9f0a'
+  local colors = require('config.diagnostic_colors')
+  local error_color, warning_color = colors.error, colors.warning
 
   for _, group in ipairs({ 'DiagnosticError', 'DiagnosticVirtualTextError', 'DiagnosticSignError', 'DiagnosticFloatingError' }) do
     vim.api.nvim_set_hl(0, group, { fg = error_color, ctermfg = 196 })
