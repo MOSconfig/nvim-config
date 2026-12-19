@@ -9,7 +9,7 @@
 A modern Neovim configuration ported from the original [m-vim](https://github.com/MOSconfig/vim-config) setup.
 Written in Lua, managed by [lazy.nvim](https://github.com/folke/lazy.nvim).
 
-![nvim-config in the Apollo theme: Neo-tree, Bufferlines tabs, split editors, and lualine](docs/images/hero.png)
+![nvim-config in the Apollo theme: Neo-tree, Bufferlines tabs with unsaved, split, and diagnostic states, split editors, and lualine](docs/images/hero.png)
 
 > **For Claude Code**: See [`CLAUDE.md`](CLAUDE.md) for repository operations and architecture.
 
