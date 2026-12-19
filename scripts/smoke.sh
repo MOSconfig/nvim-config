@@ -1227,6 +1227,12 @@ export NVIM_SMOKE_REPO="$REPO_DIR"
 
 python3 "$REPO_DIR/scripts/smoke-probe.py" --self-test
 python3 "$REPO_DIR/scripts/installer-regression.py"
+if relink_output=$(nvim -l "$REPO_DIR/scripts/relink-regression.lua" 2>&1); then
+  ok "startup repairs missing and stale per-file config links"
+else
+  bad "startup repairs missing and stale per-file config links"
+  printf '%s\n' "$relink_output" >&2
+fi
 for private in private.lua private_config.lua; do
   git check-ignore -q "lua/config/$private"
 done

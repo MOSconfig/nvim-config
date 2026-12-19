@@ -69,6 +69,8 @@ After linking, the installer runs `Lazy! install` and removes plugin clones the 
 
 Use `./install.sh --no-deps` to skip Homebrew installations and the plugin install and cleanup. The installer honors `XDG_CONFIG_HOME`, replaces managed files only after backing up the existing configuration, and preserves both personal extension files.
 
+The installer links each `lua/config/*.lua` file on its own. After a `git pull` adds or removes one, Neovim fixes the links at startup and says so once: it links new files and removes links it made to files that are gone. It never touches `private.lua`, `private_config.lua`, your own links, or real files. If a link can't be fixed, Neovim loads that file from the checkout and warns you to run `./install.sh --no-deps`.
+
 On first launch, lazy.nvim auto-installs plugins. Treesitter loads eagerly using its current API; language parsers are installed explicitly, not downloaded when opening files:
 
 ```vim
