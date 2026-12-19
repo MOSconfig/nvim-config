@@ -144,6 +144,10 @@ local function run()
       assert(part.bg == normal, name .. ' must match the editor background')
       assert(part.fg == 0x928374, name .. ' must keep Apollo inactive text')
     end
+    for _, name in ipairs({ 'BufferLinesTabSeparator', 'BufferLinesTabClose', 'BufferLinesTruncMarker', 'BufferLinesOffsetSeparator' }) do
+      local part = hl(name)
+      assert(part.bg == nil or part.bg == normal, name .. ' must stay on the editor background')
+    end
     for _, name in ipairs({ 'BufferLinesBackground', 'BufferLinesBuffer' }) do
       local part = hl(name)
       assert(part.bg == hidden_bg and part.fg == 0xd5c4a1, name .. ' must raise hidden tabs off the editor background')
@@ -159,6 +163,7 @@ local function run()
       for suffix, base in pairs({ [''] = 'BufferLinesBuffer', Visible = 'BufferLinesBufferVisible' }) do
         local part, name = hl('BufferLines' .. level .. suffix), hl(base)
         assert(part.fg == name.fg and part.bg == name.bg, level .. suffix .. ' names must keep the tab name color')
+        assert(part.underline == name.underline and part.sp == name.sp, level .. suffix .. ' names must keep the tab underline')
       end
     end
     for level, color in pairs({ Error = 0xff3b30, Warning = 0xff9f0a }) do
