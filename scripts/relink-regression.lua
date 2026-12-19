@@ -25,8 +25,11 @@ local function checkout(dir, privates)
   if privates ~= false then
     vim.fn.writefile({ 'vim.g.relink_private = true', 'return {}' }, join(dir, 'lua/config/private.lua'))
     vim.fn.writefile({ 'vim.g.relink_private_config = true' }, join(dir, 'lua/config/private_config.lua'))
+    -- A checkout link to a private file is not a public module.
+    assert(uv.fs_symlink('private.lua', join(dir, 'lua/config/alias.lua')))
   end
-  return dir
+  -- install.sh links to the resolved checkout path (pwd -P).
+  return assert(uv.fs_realpath(dir))
 end
 
 local function public_names(dir)
@@ -83,7 +86,7 @@ local function start(opts)
   local notes, marker = join(dir, 'notes'), join(dir, 'passed')
   local recorder = ('lua local f, n = %q, vim.notify; vim.notify = function(m, l, o) '
     .. 'local h = io.open(f, "a"); h:write((l or 2) .. "\\t" .. tostring(m):gsub("\\n", " ") .. "\\n"); h:close(); '
-    .. 'return n(m, l, o) end'):format(notes)
+    .. 'return n(m, l, o) end; vim.g.relink_path0 = package.path'):format(notes)
   local cmd = { 'nvim', '--headless', '-i', 'NONE', '-n',
     '--cmd', 'lua dofile(' .. vim.inspect(repo .. '/scripts/smoke-guard.lua') .. ')',
     '--cmd', 'lua dofile(' .. vim.inspect(no_install) .. ')',
@@ -130,6 +133,8 @@ local function has(text, ...)
   return true
 end
 local checks = "lua assert(vim.g.colors_name == 'apollo', 'apollo inactive'); "
+  .. "assert(package.path == vim.g.relink_path0, 'package.path changed'); "
+  .. "assert(not pcall(require, 'config.alias') and not vim.g.relink_private, 'checkout private alias loaded'); "
   .. "assert(not vim.g.relink_private and not vim.g.relink_private_config, 'checkout private module loaded'); "
   .. "assert(package.loaded['config.keymaps'], 'keymaps not loaded')"
 
@@ -150,6 +155,8 @@ case('A repair', function()
   link(join(src, 'lua/config/topbar.lua'), join(cfg, 'my-alias.lua'))
   link(join(src, 'lua/config/topbar.lua'), join(cfg, 'notes'))
   link('/nonexistent/outside.lua', join(cfg, 'outside.lua'))
+  link(join(src, 'lua/config'), join(base, 'mine'))
+  link(join(base, 'mine/mine.lua'), join(cfg, 'mine.lua'))
   local run = start({ xdg = join(base, 'xdg'), commands = { checks } })
   check(run.ok, 'A: startup failed: ' .. run.output)
   for _, name in ipairs({ 'settings.lua', 'diagnostic_colors.lua', 'zz_fixture.lua' }) do
@@ -160,16 +167,20 @@ case('A repair', function()
   check(target(join(cfg, 'my-alias.lua')) == join(src, 'lua/config/topbar.lua'), 'A: alias link changed')
   check(target(join(cfg, 'notes')) == join(src, 'lua/config/topbar.lua'), 'A: non-Lua link changed')
   check(target(join(cfg, 'outside.lua')) == '/nonexistent/outside.lua', 'A: outside link changed')
+  check(target(join(cfg, 'mine.lua')) == join(base, 'mine/mine.lua'), 'A: user link through a directory alias removed')
+  check(uv.fs_lstat(join(cfg, 'alias.lua')) == nil, 'A: checkout link to private.lua was linked as public')
   local info, warn = at(run.notes, INFO), at(run.notes, WARN)
-  check(#info == 1 and has(info[1] or '', 'settings.lua', 'diagnostic_colors.lua', 'zz_fixture.lua', 'topbar.lua'),
-    'A: expected one INFO naming linked and removed files, got ' .. vim.inspect(info))
+  check(#info == 1 and info[1] == 'nvim-config: repaired config links '
+      .. '(linked: diagnostic_colors.lua, settings.lua, zz_fixture.lua; removed: topbar.lua)',
+    'A: expected one exact INFO, got ' .. vim.inspect(info))
   check(#warn == 1 and has(warn[1] or '', 'keymaps.lua', './install.sh --no-deps'),
     'A: expected one WARN naming keymaps.lua, got ' .. vim.inspect(warn))
   local before = listing(live)
   local again = start({ xdg = join(base, 'xdg'), commands = { checks } })
   check(again.ok, 'A: second startup failed: ' .. again.output)
   check(#at(again.notes, INFO) == 0, 'A: second start repeated the repair message')
-  check(#at(again.notes, WARN) == 1, 'A: second start must keep the single keymaps WARN')
+  local again_warn = at(again.notes, WARN)
+  check(#again_warn == 1 and again_warn[1] == warn[1], 'A: second start must repeat the same single WARN')
   check(listing(live) == before, 'A: second start changed the tree')
 end)
 
@@ -231,7 +242,7 @@ do
   baited(real, src)
   vim.fn.mkdir(join(base, 'xdg'), 'p')
   link(real, join(base, 'xdg/nvim'))
-  untouched('C1 symlinked root', { xdg = join(base, 'xdg'), trees = { real } })
+  untouched('C1 symlinked root', { xdg = join(base, 'xdg'), trees = { real, join(base, 'xdg') } })
 end
 do
   local base = join(root, 'c2')
@@ -292,7 +303,9 @@ case('C7 missing lua/config', function()
   local before = listing(live)
   local run = start({ xdg = join(base, 'xdg'), tolerant = true })
   check(listing(live) == before, 'C7: repair created or changed files without lua/config')
-  check(#at(run.notes, INFO) == 0, 'C7: unexpected repair message')
+  check(run.output:find("module 'config.settings' not found", 1, true) ~= nil,
+    'C7: expected only the missing config.settings failure, got ' .. run.output)
+  check(#at(run.notes, INFO) == 0 and #at(run.notes, WARN) == 0, 'C7: unexpected repair message')
 end)
 do
   local base = join(root, 'c8')
@@ -347,6 +360,7 @@ if not is_root then
       check(uv.fs_lstat(join(cfg, 'topbar.lua')) ~= nil, 'D2: stale link removed without a listing')
       local info = at(run.notes, INFO)
       check(#info == 1 and has(info[1] or '', 'diagnostic_colors.lua'), 'D2: expected one INFO, got ' .. vim.inspect(info))
+      check(#at(run.notes, WARN) == 0, 'D2: unexpected WARN')
     end)
     uv.fs_chmod(cfg, tonumber('755', 8))
     assert(ok, err)

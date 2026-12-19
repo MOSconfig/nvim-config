@@ -44,7 +44,7 @@ local function repair_config_links()
   while true do
     local name, kind = uv.fs_scandir_next(scan)
     if not name then break end
-    kind = kind or (uv.fs_stat(from .. "/" .. name) or {}).type
+    kind = kind or (uv.fs_lstat(from .. "/" .. name) or {}).type
     if kind == "file" and name:match("%.lua$") and not private[name] then
       local path = to .. "/" .. name
       local stat = uv.fs_lstat(path)
@@ -62,12 +62,12 @@ local function repair_config_links()
     if not name then break end
     local path = to .. "/" .. name
     local dest = name:match("%.lua$") and not private[name] and uv.fs_readlink(path)
-    if dest and dest:sub(1, 1) == "/" and vim.fs.basename(dest) == name
-        and uv.fs_realpath(vim.fs.dirname(dest)) == from
-        and select(3, uv.fs_stat(dest)) == "ENOENT" then
+    -- install.sh writes the resolved checkout path (pwd -P); match it exactly.
+    if dest == from .. "/" .. name and select(3, uv.fs_stat(dest)) == "ENOENT" then
       if uv.fs_unlink(path) then removed[#removed + 1] = name else failed[#failed + 1] = name end
     end
   end
+  table.sort(linked); table.sort(removed); table.sort(failed)
   vim.schedule(function()
     if #linked + #removed > 0 then
       vim.notify(("nvim-config: repaired config links (linked: %s; removed: %s)"):format(
