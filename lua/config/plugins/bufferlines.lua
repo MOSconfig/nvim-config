@@ -74,6 +74,8 @@ require('bufferlines').setup({
     max_name_length = 16,
     tab_size = 0,
     enforce_regular_tabs = false,
+    -- Keep plain names: without regular tabs the plugin would prefix duplicates with their path (terminals get job paths).
+    show_duplicate_prefix = false,
     truncate_names = true,
     diagnostics = 'nvim_lsp',
     diagnostics_indicator = function(_, _, counts)

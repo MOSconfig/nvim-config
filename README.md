@@ -203,7 +203,7 @@ Bufferlines follows the latest `main` branch of [`D0n9X1n/bufferlines.nvim`](htt
 
 Opening a named file removes unused, empty, unmodified `[No Name]` buffers. Unnamed buffers containing text, unsaved changes, or displayed in another window are preserved.
 
-Buffer tabs fit their content: `tab_size = 0` and `enforce_regular_tabs = false` in `lua/config/plugins/bufferlines.lua` add no padding beyond the icon, name, chip and modified mark. `truncate_names = true` with `max_name_length = 16` ends longer names in an ellipsis. Raise `tab_size` to pad short tabs to a minimum width.
+Buffer tabs fit their content: `tab_size = 0` and `enforce_regular_tabs = false` in `lua/config/plugins/bufferlines.lua` add no padding beyond the icon, name, chip and modified mark. `show_duplicate_prefix = false` keeps plain names, as before. `truncate_names = true` with `max_name_length = 16` ends longer names in an ellipsis. Raise `tab_size` to pad short tabs to a minimum width.
 
 - Enter the header with `<C-k>` (or `<C-w>k`) from the editing window below it. The normal-mode cursor is hidden there; the tab highlight indicates selection. Leaving restores your editor cursor.
 - Use `h`/`l` to move between buffer entries and `j`/`k` to move between rows, including overflow. These keys choose a candidate without switching your file.
