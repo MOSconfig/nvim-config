@@ -122,10 +122,14 @@ local function run()
     assert(selected.bg ~= background.bg, 'Active and inactive tabs must be distinguishable')
     local parts = 0
     for _, name in ipairs(vim.fn.getcompletion('BufferLines', 'highlight')) do
-      if name:match('Selected$') and name ~= 'BufferLinesSeparatorSelected' then
+      -- Diagnostic chips keep their own color on the active tab; the chip loop below checks them.
+      local chip = name == 'BufferLinesErrorDiagnosticSelected' or name == 'BufferLinesWarningDiagnosticSelected'
+      if name:match('Selected$') and name ~= 'BufferLinesSeparatorSelected' and not chip then
         local part = vim.api.nvim_get_hl(0, { name = name, link = false })
         local readable = name == 'BufferLinesPickSelected' and part.fg ~= 0xfabd2f or name:match('DevIcon') or part.fg == 0x141617
         assert(part.bg == 0xfabd2f and readable, name .. ' must be readable inside the accent block')
+        parts = parts + 1
+      elseif chip then
         parts = parts + 1
       end
     end
@@ -167,7 +171,7 @@ local function run()
       end
     end
     for level, color in pairs({ Error = 0xff3b30, Warning = 0xff9f0a }) do
-      for _, suffix in ipairs({ '', 'Visible' }) do
+      for _, suffix in ipairs({ '', 'Visible', 'Selected' }) do
         local chip = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
         assert(chip.fg == 0x141617 and chip.bg == color, level .. suffix .. ' diagnostic chips must use the project diagnostic color')
       end
@@ -188,8 +192,8 @@ local function run()
   assert(options.diagnostics == 'nvim_lsp', 'Buffer tabs must show LSP diagnostics')
   assert(options.color_modified_name, 'Unsaved tabs must color their names')
   local indicator = assert(options.diagnostics_indicator, 'Buffer tabs need a diagnostic chip')
-  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == ' E3 ', 'Errors must win the chip with their own count')
-  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == ' W2 ', 'Warnings must show their own count')
+  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == 'E3', 'Errors must win the chip with their own count, with no padding inside the chip')
+  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == 'W2', 'Warnings must show their own count, with no padding inside the chip')
   assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a chip')
   assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a chip')
 

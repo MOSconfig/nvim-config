@@ -37,7 +37,7 @@ require('bufferlines').setup({
     highlights.buffer_visible = { fg = palette.foregroundBright, bg = visible, underline = true, sp = palette.info }
     highlights.modified = { fg = palette.success, bg = hidden }
     highlights.modified_visible = { fg = palette.success, bg = visible, underline = true, sp = palette.info }
-    -- Diagnostics never recolor the name; they show as a count chip.
+    -- Diagnostics never recolor the name; they show as a count chip in the diagnostic color on every tab state.
     for _, level in ipairs({ 'error', 'warning', 'info', 'hint' }) do
       highlights[level] = vim.deepcopy(highlights.buffer)
       highlights[level .. '_visible'] = vim.deepcopy(highlights.buffer_visible)
@@ -45,6 +45,7 @@ require('bufferlines').setup({
     for level, color in pairs({ error = diagnostic.error, warning = diagnostic.warning }) do
       highlights[level .. '_diagnostic'] = { fg = palette.background, bg = color, bold = true }
       highlights[level .. '_diagnostic_visible'] = { fg = palette.background, bg = color, bold = true }
+      highlights[level .. '_diagnostic_selected'] = { fg = palette.background, bg = color, bold = true }
     end
     highlights.separator = { fg = background, bg = hidden }
     highlights.separator_visible = { fg = background, bg = visible }
@@ -75,8 +76,8 @@ require('bufferlines').setup({
     truncate_names = true,
     diagnostics = 'nvim_lsp',
     diagnostics_indicator = function(_, _, counts)
-      if (counts.error or 0) > 0 then return (' E%d '):format(counts.error) end
-      if (counts.warning or 0) > 0 then return (' W%d '):format(counts.warning) end
+      if (counts.error or 0) > 0 then return ('E%d'):format(counts.error) end
+      if (counts.warning or 0) > 0 then return ('W%d'):format(counts.warning) end
       return ''
     end,
     color_modified_name = true,
