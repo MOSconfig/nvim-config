@@ -42,11 +42,12 @@ require('bufferlines').setup({
       highlights[level] = vim.deepcopy(highlights.buffer)
       highlights[level .. '_visible'] = vim.deepcopy(highlights.buffer_visible)
     end
-    for level, color in pairs({ error = diagnostic.error, warning = diagnostic.warning }) do
+    -- The error dot is a lighter red than the diagnostic error color so it keeps 3:1 contrast on split tabs.
+    for level, color in pairs({ error = '#ff5147', warning = diagnostic.warning }) do
       highlights[level .. '_diagnostic'] = { fg = color, bg = hidden }
       highlights[level .. '_diagnostic_visible'] = { fg = color, bg = visible, underline = true, sp = palette.info }
-      -- Orange would vanish on the yellow accent, so the active tab's dot keeps its color on a dark cell.
-      highlights[level .. '_diagnostic_selected'] = { fg = color, bg = palette.background }
+      -- Orange would vanish on the yellow accent, so the active tab's dot keeps its color on a hidden-tab cell.
+      highlights[level .. '_diagnostic_selected'] = { fg = color, bg = hidden }
     end
     highlights.separator = { fg = background, bg = hidden }
     highlights.separator_visible = { fg = background, bg = visible }
