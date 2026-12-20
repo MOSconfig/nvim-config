@@ -173,10 +173,14 @@ local function run()
       end
     end
     for level, color in pairs({ Error = 0xff3b30, Warning = 0xff9f0a }) do
-      for _, suffix in ipairs({ '', 'Visible', 'Selected' }) do
-        local chip = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
-        assert(chip.fg == 0x141617 and chip.bg == color, level .. suffix .. ' diagnostic chips must use the project diagnostic color')
+      -- Hidden and split tabs: a dot in the diagnostic color on the tab's own background.
+      for suffix, bg in pairs({ [''] = hidden_bg, Visible = visible_bg }) do
+        local dot = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
+        assert(dot.fg == color and dot.bg == bg, level .. suffix .. ' diagnostic dots must use the diagnostic color on the tab background')
       end
+      -- Active tab: the diagnostic color would vanish on the yellow accent, so the dot keeps its color on a dark cell.
+      local chip = hl('BufferLines' .. level .. 'DiagnosticSelected')
+      assert(chip.fg == color and chip.bg == 0x141617, level .. ' active-tab dots must keep their color on a dark cell')
     end
     local fixed = { Fill = true, Tab = true, TabSeparator = true, TabClose = true, TruncMarker = true, OffsetSeparator = true, HiddenCursor = true }
     for _, name in ipairs(vim.fn.getcompletion('BufferLines', 'highlight')) do
@@ -194,10 +198,10 @@ local function run()
   assert(options.diagnostics == 'nvim_lsp', 'Buffer tabs must show LSP diagnostics')
   assert(options.color_modified_name, 'Unsaved tabs must color their names')
   local indicator = assert(options.diagnostics_indicator, 'Buffer tabs need a diagnostic chip')
-  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == 'E3', 'Errors must win the chip with their own count, with no padding inside the chip')
-  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == 'W2', 'Warnings must show their own count, with no padding inside the chip')
-  assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a chip')
-  assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a chip')
+  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == '●', 'Errors must show a dot')
+  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == '●', 'Warnings must show a dot')
+  assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a dot')
+  assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a dot')
 
   -- Effective highlight on a rendered header name: the highest-priority extmark covering its first byte.
   local function name_hl(name)

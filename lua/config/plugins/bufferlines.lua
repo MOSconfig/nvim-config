@@ -37,15 +37,16 @@ require('bufferlines').setup({
     highlights.buffer_visible = { fg = palette.foregroundBright, bg = visible, underline = true, sp = palette.info }
     highlights.modified = { fg = palette.success, bg = hidden }
     highlights.modified_visible = { fg = palette.success, bg = visible, underline = true, sp = palette.info }
-    -- Diagnostics never recolor the name; they show as a count chip in the diagnostic color on every tab state.
+    -- Diagnostics never recolor the name; they show as a dot in the diagnostic color on every tab state.
     for _, level in ipairs({ 'error', 'warning', 'info', 'hint' }) do
       highlights[level] = vim.deepcopy(highlights.buffer)
       highlights[level .. '_visible'] = vim.deepcopy(highlights.buffer_visible)
     end
     for level, color in pairs({ error = diagnostic.error, warning = diagnostic.warning }) do
-      highlights[level .. '_diagnostic'] = { fg = palette.background, bg = color, bold = true }
-      highlights[level .. '_diagnostic_visible'] = { fg = palette.background, bg = color, bold = true }
-      highlights[level .. '_diagnostic_selected'] = { fg = palette.background, bg = color, bold = true }
+      highlights[level .. '_diagnostic'] = { fg = color, bg = hidden }
+      highlights[level .. '_diagnostic_visible'] = { fg = color, bg = visible, underline = true, sp = palette.info }
+      -- Orange would vanish on the yellow accent, so the active tab's dot keeps its color on a dark cell.
+      highlights[level .. '_diagnostic_selected'] = { fg = color, bg = palette.background }
     end
     highlights.separator = { fg = background, bg = hidden }
     highlights.separator_visible = { fg = background, bg = visible }
@@ -79,8 +80,7 @@ require('bufferlines').setup({
     truncate_names = true,
     diagnostics = 'nvim_lsp',
     diagnostics_indicator = function(_, _, counts)
-      if (counts.error or 0) > 0 then return ('E%d'):format(counts.error) end
-      if (counts.warning or 0) > 0 then return ('W%d'):format(counts.warning) end
+      if (counts.error or 0) > 0 or (counts.warning or 0) > 0 then return '●' end
       return ''
     end,
     color_modified_name = true,
