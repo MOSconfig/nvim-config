@@ -70,9 +70,10 @@ require('bufferlines').setup({
       style = 'icon',
       icon = ' ',
     },
+    -- Tabs fit their content: no padding beyond the fixed parts; names longer than 16 end in an ellipsis.
     max_name_length = 16,
-    tab_size = 16,
-    enforce_regular_tabs = true,
+    tab_size = 0,
+    enforce_regular_tabs = false,
     truncate_names = true,
     diagnostics = 'nvim_lsp',
     diagnostics_indicator = function(_, _, counts)
