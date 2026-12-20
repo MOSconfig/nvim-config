@@ -111,7 +111,9 @@ local function run()
   assert(options.indicator.style == 'icon', 'Bufferline indicator must use icon style')
   assert(options.indicator.icon == ' ', 'Bufferline indicator must reserve one invisible column')
   assert(vim.tbl_isempty(options.offsets or {}), 'Bufferline header must not reserve repeated Explorer space')
-  assert(options.tab_size == 16 and options.enforce_regular_tabs, 'Buffer tabs must retain configurable width 16')
+  assert(options.tab_size == 0 and not options.enforce_regular_tabs, 'Buffer tabs must fit their content with no extra padding')
+  assert(options.max_name_length == 16, 'Long buffer titles must be cut at 16 characters')
+  assert(options.show_duplicate_prefix == false, 'Tabs must keep plain names without duplicate path prefixes')
   assert(options.truncate_names, 'Long buffer titles must be truncated')
   assert(not options.show_buffer_close_icons, 'Buffer tabs must not show close buttons')
   assert(options.separator_style == 'slope', 'Buffer tabs must use the local sloped default')
@@ -217,6 +219,33 @@ local function run()
       end
     end
   end
+  -- Tabs fit their names: two hidden tabs whose names differ by four cells differ in width by four.
+  local function entry_width(buf)
+    local runtime = require('bufferlines.multiline.runtime')
+    runtime.flush('smoke')
+    local handle = assert(runtime.handles()[vim.api.nvim_get_current_tabpage()], 'Header must render')
+    for _, position in ipairs(handle.frame.positions or {}) do
+      if position.id == buf and position.byte_col then
+        local row = position.row - handle.frame.first_row
+        local line = vim.api.nvim_buf_get_lines(handle.buf, row, row + 1, false)[1]
+        return vim.fn.strdisplaywidth(line:sub(position.byte_col + 1, position.byte_end))
+      end
+    end
+  end
+  local short_buf, long_buf = vim.api.nvim_create_buf(true, false), vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_name(short_buf, '/tmp/fit.txt')
+  vim.api.nvim_buf_set_name(long_buf, '/tmp/fitwide.txt')
+  local short_width, long_width = assert(entry_width(short_buf)), assert(entry_width(long_buf))
+  assert(long_width - short_width == 4, ('Tabs must fit their names (got %d and %d)'):format(short_width, long_width))
+  local fit_editor, fit_previous = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_set_buf(fit_editor, short_buf)
+  assert(entry_width(short_buf) == short_width, 'A tab must keep its width when it becomes active')
+  vim.bo[short_buf].modified = true
+  assert(entry_width(short_buf) == short_width, 'A tab must keep its width when its buffer is modified')
+  vim.bo[short_buf].modified = false
+  vim.api.nvim_win_set_buf(fit_editor, fit_previous)
+  vim.api.nvim_buf_delete(short_buf, { force = true })
+  vim.api.nvim_buf_delete(long_buf, { force = true })
   local hidden_buf = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(hidden_buf, '/tmp/dirty.txt')
   vim.api.nvim_buf_set_lines(hidden_buf, 0, -1, false, { 'dirty' })
