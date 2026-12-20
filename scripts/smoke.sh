@@ -236,6 +236,13 @@ local function run()
   vim.api.nvim_buf_set_name(long_buf, '/tmp/fitwide.txt')
   local short_width, long_width = assert(entry_width(short_buf)), assert(entry_width(long_buf))
   assert(long_width - short_width == 4, ('Tabs must fit their names (got %d and %d)'):format(short_width, long_width))
+  local fit_editor, fit_previous = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_set_buf(fit_editor, short_buf)
+  assert(entry_width(short_buf) == short_width, 'A tab must keep its width when it becomes active')
+  vim.bo[short_buf].modified = true
+  assert(entry_width(short_buf) == short_width, 'A tab must keep its width when its buffer is modified')
+  vim.bo[short_buf].modified = false
+  vim.api.nvim_win_set_buf(fit_editor, fit_previous)
   vim.api.nvim_buf_delete(short_buf, { force = true })
   vim.api.nvim_buf_delete(long_buf, { force = true })
   local hidden_buf = vim.api.nvim_create_buf(true, false)
