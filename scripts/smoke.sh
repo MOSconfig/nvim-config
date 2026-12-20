@@ -279,6 +279,18 @@ local function run()
     end
   end
   assert(dot_hl == 'BufferLinesErrorDiagnostic', 'Errors must win the dot color (got ' .. tostring(dot_hl) .. ')')
+  -- A tab with a dot keeps its width when it is shown in a split and when it becomes active.
+  local dot_width = assert(entry_width(mixed))
+  local dot_editor, dot_previous = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  vim.cmd('vsplit')
+  local dot_split = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(dot_split, mixed)
+  vim.api.nvim_set_current_win(dot_editor)
+  assert(entry_width(mixed) == dot_width, 'A tab with a dot must keep its width in a split')
+  vim.api.nvim_win_close(dot_split, true)
+  vim.api.nvim_win_set_buf(dot_editor, mixed)
+  assert(entry_width(mixed) == dot_width, 'A tab with a dot must keep its width when active')
+  vim.api.nvim_win_set_buf(dot_editor, dot_previous)
   vim.api.nvim_buf_delete(mixed, { force = true })
   vim.api.nvim_buf_delete(long_buf, { force = true })
   local hidden_buf = vim.api.nvim_create_buf(true, false)
