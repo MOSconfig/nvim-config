@@ -172,11 +172,18 @@ local function run()
         assert(part.underline == name.underline and part.sp == name.sp, level .. suffix .. ' names must keep the tab underline')
       end
     end
-    for level, color in pairs({ Error = 0xff3b30, Warning = 0xff9f0a }) do
-      for _, suffix in ipairs({ '', 'Visible', 'Selected' }) do
-        local chip = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
-        assert(chip.fg == 0x141617 and chip.bg == color, level .. suffix .. ' diagnostic chips must use the project diagnostic color')
+    -- The error dot is a lighter red than the diagnostic error color so it keeps 3:1 on split tabs.
+    for level, color in pairs({ Error = 0xff5147, Warning = 0xff9f0a }) do
+      -- Hidden and split tabs: a dot in the diagnostic color on the tab's own background.
+      for suffix, bg in pairs({ [''] = hidden_bg, Visible = visible_bg }) do
+        local dot = hl('BufferLines' .. level .. 'Diagnostic' .. suffix)
+        assert(dot.fg == color and dot.bg == bg, level .. suffix .. ' diagnostic dots must use the diagnostic color on the tab background')
       end
+      local split_dot = hl('BufferLines' .. level .. 'DiagnosticVisible')
+      assert(split_dot.underline and split_dot.sp == 0x83a598, level .. ' split-tab dots must keep the blue tab underline')
+      -- Active tab: the diagnostic color would vanish on the yellow accent, so the dot keeps its color on a hidden-tab cell.
+      local chip = hl('BufferLines' .. level .. 'DiagnosticSelected')
+      assert(chip.fg == color and chip.bg == hidden_bg, level .. ' active-tab dots must keep their color on a dark cell')
     end
     local fixed = { Fill = true, Tab = true, TabSeparator = true, TabClose = true, TruncMarker = true, OffsetSeparator = true, HiddenCursor = true }
     for _, name in ipairs(vim.fn.getcompletion('BufferLines', 'highlight')) do
@@ -194,10 +201,11 @@ local function run()
   assert(options.diagnostics == 'nvim_lsp', 'Buffer tabs must show LSP diagnostics')
   assert(options.color_modified_name, 'Unsaved tabs must color their names')
   local indicator = assert(options.diagnostics_indicator, 'Buffer tabs need a diagnostic chip')
-  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == 'E3', 'Errors must win the chip with their own count, with no padding inside the chip')
-  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == 'W2', 'Warnings must show their own count, with no padding inside the chip')
-  assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a chip')
-  assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a chip')
+  assert(indicator(6, 'error', { error = 3, warning = 2, hint = 1 }) == '●', 'Errors must show a dot')
+  assert(indicator(1, 'error', { error = 1 }) == '●', 'An error alone must show a dot')
+  assert(indicator(3, 'warning', { warning = 2, hint = 1 }) == '●', 'Warnings must show a dot')
+  assert(indicator(1, 'hint', { hint = 1 }) == '', 'Hints must not show a dot')
+  assert(indicator(1, 'info', { info = 1 }) == '', 'Info must not show a dot')
 
   -- Effective highlight on a rendered header name: the highest-priority extmark covering its first byte.
   local function name_hl(name)
@@ -245,6 +253,45 @@ local function run()
   vim.bo[short_buf].modified = false
   vim.api.nvim_win_set_buf(fit_editor, fit_previous)
   vim.api.nvim_buf_delete(short_buf, { force = true })
+  -- A buffer with errors and warnings shows one dot in the error color.
+  local mixed = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_name(mixed, '/tmp/mixed.txt')
+  vim.api.nvim_buf_set_lines(mixed, 0, -1, false, { 'a', 'b' })
+  local mixed_ns = vim.api.nvim_create_namespace('smoke_mixed_dot')
+  vim.diagnostic.set(mixed_ns, mixed, {
+    { lnum = 0, col = 0, severity = vim.diagnostic.severity.WARN, message = 'w' },
+    { lnum = 1, col = 0, severity = vim.diagnostic.severity.ERROR, message = 'e' },
+  })
+  local runtime = require('bufferlines.multiline.runtime')
+  runtime.flush('smoke')
+  local handle = runtime.handles()[vim.api.nvim_get_current_tabpage()]
+  local dot_hl
+  for _, position in ipairs(handle.frame.positions or {}) do
+    if position.id == mixed and position.byte_col then
+      local row = position.row - handle.frame.first_row
+      local line = vim.api.nvim_buf_get_lines(handle.buf, row, row + 1, false)[1]
+      local col = assert(line:find('●', position.byte_col + 1, true), 'Mixed diagnostics must render a dot') - 1
+      local best = -1
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(handle.buf, -1, { row, 0 }, { row, -1 }, { details = true })) do
+        local d = mark[4]
+        if mark[3] <= col and (d.end_col or 0) > col and d.hl_group and d.priority > best then dot_hl, best = d.hl_group, d.priority end
+      end
+    end
+  end
+  assert(dot_hl == 'BufferLinesErrorDiagnostic', 'Errors must win the dot color (got ' .. tostring(dot_hl) .. ')')
+  -- A tab with a dot keeps its width when it is shown in a split and when it becomes active.
+  local dot_width = assert(entry_width(mixed))
+  local dot_editor, dot_previous = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  vim.cmd('vsplit')
+  local dot_split = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(dot_split, mixed)
+  vim.api.nvim_set_current_win(dot_editor)
+  assert(entry_width(mixed) == dot_width, 'A tab with a dot must keep its width in a split')
+  vim.api.nvim_win_close(dot_split, true)
+  vim.api.nvim_win_set_buf(dot_editor, mixed)
+  assert(entry_width(mixed) == dot_width, 'A tab with a dot must keep its width when active')
+  vim.api.nvim_win_set_buf(dot_editor, dot_previous)
+  vim.api.nvim_buf_delete(mixed, { force = true })
   vim.api.nvim_buf_delete(long_buf, { force = true })
   local hidden_buf = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(hidden_buf, '/tmp/dirty.txt')
