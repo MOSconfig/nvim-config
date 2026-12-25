@@ -165,7 +165,7 @@ Ag results use an unlisted quickfix utility window, not an editor tab. The buffe
 | `,jd` | Go to definition |
 | `,gd` | Go to declaration |
 | `,ee` | Show diagnostics |
-| `<F5>` / `,run` | Quick run |
+| `<F5>` / `,run` | Quick run; opens the browser preview in a Markdown file |
 | `<F3>` / `,af` | Autoformat |
 | `<F9>` | Toggle Tagbar |
 
