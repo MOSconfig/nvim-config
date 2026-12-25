@@ -39,7 +39,7 @@ if ($Mode -eq 'Install') {
             'universal-ctags' = '2022.06.05'
             'tree-sitter' = '0.27.0'
             'llvm' = '22.1.8'
-            'nodejs-lts' = '24.21.0'
+            'nodejs-lts' = '26.15.1'
             'golang' = '1.27.1'
             'lua-language-server' = '3.18.2'
             'curl' = '8.22.0'

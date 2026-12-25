@@ -15,8 +15,7 @@ import release  # noqa: E402
 
 
 REPO = "MOSconfig/nvim-config"
-CI_JOBS = ("Unix CI", "Ubuntu x86-64", "macOS ARM64", "macOS Intel",
-           "Automation contracts")
+CI_JOBS = ("Unix CI", "Ubuntu x86-64", "macOS ARM64", "Automation contracts")
 WINDOWS_JOBS = ("Neovim 0.12 / powershell", "Neovim 0.12 / pwsh")
 
 
@@ -307,8 +306,8 @@ class Provenance(unittest.TestCase):
 
     def test_rejects_missing_required_job(self):
         self.fixture.api.jobs[11] = [
-            job for job in self.fixture.api.jobs[11] if job["name"] != "macOS Intel"]
-        message = self.assert_refuses("macOS Intel")
+            job for job in self.fixture.api.jobs[11] if job["name"] != "macOS ARM64"]
+        message = self.assert_refuses("macOS ARM64")
         self.assertIn("missing", message)
 
     def test_rejects_skipped_required_job(self):

@@ -322,7 +322,7 @@ Requires Python 3 (including Neovim's Python provider), Neovim 0.12+, and the pl
 
 ### macOS and Linux pipeline
 
-`.github/workflows/ci.yml` runs the full smoke matrix on Ubuntu 24.04 x86-64, macOS ARM64, and macOS Intel. It downloads checksum-verified Neovim 0.12.5, installs test dependencies, and creates fresh public config/plugin state under the runner's temporary directory. Homebrew no longer builds macOS Intel bottles, so on macOS Intel CI installs ripgrep and fzf from their official release binaries, pinned and checksum-verified. Plugin setup checks both lazy.nvim task errors and explicit success markers before tests begin; missing dependencies never become skipped tests.
+`.github/workflows/ci.yml` runs the full smoke matrix on Ubuntu 24.04 x86-64 and macOS ARM64. macOS Intel is not supported or tested. It downloads checksum-verified Neovim 0.12.5, installs test dependencies, and creates fresh public config/plugin state under the runner's temporary directory. Plugin setup checks both lazy.nvim task errors and explicit success markers before tests begin; missing dependencies never become skipped tests.
 
 The normal bundled Lua parser is checked for real highlight captures and indentation; this pipeline does not download language parsers during smoke tests. Failure logs and resolved plugin revisions are retained for diagnosis. `Unix CI` is the aggregate required-check candidate and fails when any matrix or automation-contract job fails or is skipped. Windows remains a separate required workflow.
 
