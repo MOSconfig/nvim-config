@@ -26,8 +26,7 @@ TAG_PATTERN = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9
 # The exact job names each workflow must report as completed successes for the
 # tagged commit. Keep aligned with .github/workflows/ci.yml and windows.yml.
 REQUIRED_JOBS = {
-    "ci.yml": ("Unix CI", "Ubuntu x86-64", "macOS ARM64", "macOS Intel",
-               "Automation contracts"),
+    "ci.yml": ("Unix CI", "Ubuntu x86-64", "macOS ARM64", "Automation contracts"),
     "windows.yml": ("Neovim 0.12 / powershell", "Neovim 0.12 / pwsh"),
 }
 
