@@ -1407,6 +1407,8 @@ assert_not_eager quickrun.vim
 assert_not_eager vim-autoformat
 assert_loads_on_cmd gundo.vim      GundoToggle
 assert_loads_on_cmd quickrun.vim   QuickRun
+nvim_probe "QuickRun opens the Markdown preview" README.md \
+  +"lua dofile(vim.env.NVIM_SMOKE_REPO .. '/scripts/quickrun-regression.lua')"
 assert_loads_on_cmd vim-autoformat Autoformat
 nvim_probe "first search mapping loads Ag before exposing command completion" +"lua local a=vim.api; local map=vim.fn.maparg(',s','n',false,true); assert(type(map.callback)=='function'); local feed=a.nvim_feedkeys; local called=false; a.nvim_feedkeys=function(keys,mode,escape) assert(require('lazy.core.config').plugins['ag.vim']._.loaded); assert(a.nvim_get_commands({}).Ag.complete=='file'); assert(keys==':Ag ' and mode=='ni' and not escape); called=true end; local ok,err=pcall(map.callback); a.nvim_feedkeys=feed; assert(ok,err); assert(called)"
 nvim_probe "fresh-process search completion handles first, repeated and fast input" +"lua dofile(vim.env.NVIM_SMOKE_SEARCH)"

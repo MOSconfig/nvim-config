@@ -83,3 +83,16 @@ g.rainbow_conf = {
 
 -- Autoformat
 g.autoformat_verbosemode = 0
+
+-- QuickRun. Setting this replaces every upstream default, so all types are listed.
+-- Only md differs: upstream runs "MarkdownPreview github", but markdown-preview.nvim's
+-- command takes no arguments (E488).
+g.quickrun_known_file_types = {
+  cpp = { '!g++ -g "%"', 'lldb ./a.out' },
+  c = { '!g++ -g "%"', './a.out' },
+  php = { '!php "%"' },
+  vim = { 'source "%"' },
+  py = { '!python "%"' },
+  git = { '!git add.', "git commit -am '%'", 'git push origin master' },
+  md = { 'MarkdownPreview' },
+}
